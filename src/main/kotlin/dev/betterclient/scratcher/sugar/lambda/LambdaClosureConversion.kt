@@ -53,6 +53,7 @@ class LambdaClosureConversion(
 
     val allCapturedLocals = mutableSetOf<LocalVariable>()
     val lambdaCaptureStructs = mutableMapOf<LambdaExpression, Struct>()
+    val lambdaCaptureAccesses = mutableMapOf<LambdaExpression, Map<LocalVariable, Expression>>()
 
     fun run(func: Function) {
         val captureCollector = object : ASTVisitor() {
@@ -95,6 +96,7 @@ class LambdaClosureConversion(
         }
 
         val oldMappings = captureMappings.toMap()
+        val captureAccesses = captured.associateWith { captureAccessExpression(it, position) }
 
         myCapture.parameters.addAll(captured.mapIndexed { captureIndex, variable ->
             val box = boxFor(variable)
@@ -126,7 +128,32 @@ class LambdaClosureConversion(
             position
         )
         lambdaCaptureStructs[newLambda] = myCapture
+        lambdaCaptureAccesses[newLambda] = captureAccesses
         return newLambda
+    }
+
+    private fun captureAccessExpression(variable: LocalVariable, position: Position?): Expression {
+        if (activeCapture != null) {
+            val mappedParam = captureMappings[variable]
+            if (mappedParam != null) {
+                val captureParamExpr = LocalVariableExpression(activeCaptureVal!!, position)
+                val captureExpr = SealedEnumCastExpression(
+                    expr = captureParamExpr,
+                    targetVariant = activeCapture!!,
+                    sealedEnum = lambdaCapturesEnum,
+                    tag = captureTag(activeCapture!!),
+                    safe = false,
+                    position = position
+                )
+                return MemberExpression(captureExpr, mappedParam, activeCapture!!, position)
+            }
+        }
+        return LocalVariableExpression(variable, position)
+    }
+
+    private fun captureTag(capture: Struct): Int {
+        val idx = lambdaCapturesEnum.types.indexOf(capture)
+        return if (capture.parameters.isEmpty()) -idx - 1 else idx
     }
 
     private fun createBox(type: Type) = boxTypes.computeIfAbsent(type) { type ->
@@ -154,7 +181,7 @@ class LambdaClosureConversion(
         if (allCapturedLocals.contains(variable)) {
             variableOriginalTypes[variable] = variable.type
             val boxStruct = boxFor(variable)
-            val visitedDefault = defaultValue?.let { visit(it) } ?: NullExpression
+            val visitedDefault = defaultValue ?: NullExpression
             val allocBoxCall = CallExpression(boxStruct.allocFunc, listOf(visitedDefault), position)
             variable.type = boxStruct.type
             return VariableStatement(allocBoxCall, variable, position)
@@ -167,10 +194,7 @@ class LambdaClosureConversion(
             val mappedParam = captureMappings[variable]
             if (mappedParam != null) {
                 val captureParamExpr = LocalVariableExpression(activeCaptureVal!!, position)
-                val captureExpr = SealedEnumCastExpression(expr = captureParamExpr, targetVariant = activeCapture!!, sealedEnum = lambdaCapturesEnum, tag = run {
-                    val idx = lambdaCapturesEnum.types.indexOf(activeCapture)
-                    if (activeCapture!!.parameters.isEmpty()) -idx - 1 else idx
-                }, safe = false, position = position)
+                val captureExpr = SealedEnumCastExpression(expr = captureParamExpr, targetVariant = activeCapture!!, sealedEnum = lambdaCapturesEnum, tag = captureTag(activeCapture!!), safe = false, position = position)
                 val boxExpr = MemberExpression(captureExpr, mappedParam, activeCapture!!, position)
                 val boxStruct = boxFor(variable)
                 return MemberExpression(boxExpr, boxStruct.parameters.first(), boxStruct, position)
@@ -193,17 +217,14 @@ class LambdaClosureConversion(
             val mappedParam = captureMappings[variable]
             if (mappedParam != null) {
                 val captureParamExpr = LocalVariableExpression(activeCaptureVal!!, position)
-                val captureExpr = SealedEnumCastExpression(expr = captureParamExpr, targetVariant = activeCapture!!, sealedEnum = lambdaCapturesEnum, tag = run {
-                    val idx = lambdaCapturesEnum.types.indexOf(activeCapture)
-                    if (activeCapture!!.parameters.isEmpty()) -idx - 1 else idx
-                }, safe = false, position = position)
+                val captureExpr = SealedEnumCastExpression(expr = captureParamExpr, targetVariant = activeCapture!!, sealedEnum = lambdaCapturesEnum, tag = captureTag(activeCapture!!), safe = false, position = position)
                 val boxExpr = MemberExpression(captureExpr, mappedParam, activeCapture!!, position)
                 val boxStruct = boxFor(variable)
                 return VariableAssignmentStatement(
                     target = boxExpr,
                     struct = boxStruct,
                     variable = boxStruct.parameters.first(),
-                    assignment = visit(assignment),
+                    assignment = assignment,
                     position = position
                 )
             }
@@ -214,7 +235,7 @@ class LambdaClosureConversion(
                 target = LocalVariableExpression(variable, position),
                 struct = boxStruct,
                 variable = boxStruct.parameters.first(),
-                assignment = visit(assignment),
+                assignment = assignment,
                 position = position
             )
         }

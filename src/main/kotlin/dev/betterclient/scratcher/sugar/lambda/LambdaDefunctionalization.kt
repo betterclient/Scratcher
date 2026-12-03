@@ -7,6 +7,7 @@ import dev.betterclient.scratcher.ast.parser.ExpressionTypes
 import dev.betterclient.scratcher.gc.StructGCInfo
 import dev.betterclient.scratcher.gc.addGC
 import dev.betterclient.scratcher.optimize.ASTVisitor
+import dev.betterclient.scratcher.optimize.visit
 import dev.betterclient.scratcher.std.lib.MemoryLib
 import org.antlr.v4.kotlinruntime.ast.Position
 
@@ -76,7 +77,10 @@ class LambdaDefunctionalization(
         val myCaptureStruct = closureConversion.lambdaCaptureStructs[lambdaExpr]
 
         val captureAlloc = if (myCaptureStruct != null && captured.isNotEmpty()) {
-            val myCaptureArgs = captured.map { LocalVariableExpression(it, position) }
+            val captureAccesses = closureConversion.lambdaCaptureAccesses[lambdaExpr].orEmpty()
+            val myCaptureArgs = captured.map { variable ->
+                visit(captureAccesses[variable] ?: LocalVariableExpression(variable, position))
+            }
 
             SealedEnumConstructionExpression(
                 sealedEnum = lambdaCapturesEnum,
