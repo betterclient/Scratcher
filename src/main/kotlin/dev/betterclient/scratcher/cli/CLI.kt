@@ -126,9 +126,9 @@ class CLICompilationSettings : OptionGroup("Compilation settings") {
     //debug
     val debug by option(
         "--debug",
-        help = "debug build: disables optimization and inline struct init, forces index out of bounds " +
-                "checks and the runtime type checker on, and enables stack traces"
-    ).flag("--no-debug", default = false)
+        help = "debug build: disables obfuscation, optimization and inline struct init, forces index out " +
+                "of bounds checks and the runtime type checker on, and enables stack traces"
+    ).flag(default = false)
 
     //obfuscation
     val obfuscationEnabled by option("--obfuscate", "--obfuscation", help = "obfuscate the program")
@@ -193,6 +193,7 @@ class CLICompilationSettings : OptionGroup("Compilation settings") {
 
     val debugOverrides: List<String>
         get() = if (!debug) emptyList() else buildList {
+            if (obfuscationEnabled) add("--obfuscate ignored by --debug (obfuscation forced off)")
             if (optFlag != null || optimizationMode != null) {
                 add("--opt-mode/-oN ignored by --debug (optimization forced to OFF)")
             }
@@ -204,7 +205,7 @@ class CLICompilationSettings : OptionGroup("Compilation settings") {
     val asOptions: CompilationOptions
         get() = CompilationOptions(
             obfuscation = ObfuscationOptions(
-                enabled = obfuscationEnabled,
+                enabled = !debug && obfuscationEnabled,
                 namingStrategy = namingStrategy
             ),
             std = StandardLibraryOptions(
