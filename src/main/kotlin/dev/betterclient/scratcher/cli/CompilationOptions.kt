@@ -48,5 +48,6 @@ enum class OptimizationMode {
 data class ExperimentalOptions(
     val shortCircuit: Boolean = true, //experimental short circuit support via desugar pass
     val dummySprite: Boolean = true, //add an empty dummy sprite so the editor opens it instead of the massive worker sprite
-    val turbowarp: Boolean = false //use TurboWarp only extensions to improve performance (NOT COMPATIBLE WITH SCRATCH!!)
+    val turbowarp: Boolean = false, //use TurboWarp only extensions to improve performance (NOT COMPATIBLE WITH SCRATCH!!)
+    val stackTraces: Boolean = false //(VERY EXPERIMENTAL) keep track of the currently executing functions to let panic() have actual stack traces
 )

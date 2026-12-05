@@ -72,6 +72,8 @@ class Compile : CliktCommand() {
     }
 
     override fun run() {
+        settings.debugOverrides.forEach { echo("warning: $it", err = true) }
+
         try {
             Compiler(
                 startFile = file,
@@ -99,6 +101,8 @@ class Check : CliktCommand() {
     }
 
     override fun run() {
+        settings.debugOverrides.forEach { echo("warning: $it", err = true) }
+
         val errors = Compiler(
             startFile = file,
             inputProj = null,
@@ -119,6 +123,13 @@ class Check : CliktCommand() {
 }
 
 class CLICompilationSettings : OptionGroup("Compilation settings") {
+    //debug
+    val debug by option(
+        "--debug",
+        help = "debug build: disables optimization and inline struct init, forces index out of bounds " +
+                "checks and the runtime type checker on, and enables stack traces"
+    ).flag("--no-debug", default = false)
+
     //obfuscation
     val obfuscationEnabled by option("--obfuscate", "--obfuscation", help = "obfuscate the program")
         .flag("--no-obfuscate", default = false)
@@ -175,6 +186,21 @@ class CLICompilationSettings : OptionGroup("Compilation settings") {
     val turbowarp by option("--turbowarp", help = "turbowarp only compilation mode (not compatible with scratch)")
         .flag("--no-turbowarp", default = false)
 
+    val stackTraces by option(
+        "--stack-traces",
+        help = "(very experimental) keep track of the currently executing functions to let panic() have actual stack traces"
+    ).flag("--no-stack-traces", default = false)
+
+    val debugOverrides: List<String>
+        get() = if (!debug) emptyList() else buildList {
+            if (optFlag != null || optimizationMode != null) {
+                add("--opt-mode/-oN ignored by --debug (optimization forced to OFF)")
+            }
+            if (inlineStructInit) add("--inline-struct-init ignored by --debug (forced off)")
+            if (disableIndexOutOfBounds) add("--disable-index-out-of-bounds ignored by --debug (checks forced on)")
+            if (disableTypeChecker) add("--disable-type-checker ignored by --debug (checks forced on)")
+        }
+
     val asOptions: CompilationOptions
         get() = CompilationOptions(
             obfuscation = ObfuscationOptions(
@@ -182,7 +208,7 @@ class CLICompilationSettings : OptionGroup("Compilation settings") {
                 namingStrategy = namingStrategy
             ),
             std = StandardLibraryOptions(
-                inlineStructInit = inlineStructInit,
+                inlineStructInit = !debug && inlineStructInit,
                 listPoolSize = listPoolSize
             ),
             gc = GCOptions(
@@ -192,14 +218,16 @@ class CLICompilationSettings : OptionGroup("Compilation settings") {
                 reflectGC = reflectGC
             ),
             performance = PerformanceOptions(
-                optimizationMode = optFlag ?: optimizationMode ?: OptimizationMode.MEDIUM,
-                disableIndexOutOfBounds = disableIndexOutOfBounds,
-                disableTypeChecker = disableTypeChecker
+                optimizationMode = if (debug) OptimizationMode.OFF
+                else optFlag ?: optimizationMode ?: OptimizationMode.MEDIUM,
+                disableIndexOutOfBounds = !debug && disableIndexOutOfBounds,
+                disableTypeChecker = !debug && disableTypeChecker
             ),
             experimental = ExperimentalOptions(
                 shortCircuit = shortCircuit,
                 dummySprite = dummySprite,
-                turbowarp = turbowarp
+                turbowarp = turbowarp,
+                stackTraces = stackTraces || debug
             )
         )
 }
