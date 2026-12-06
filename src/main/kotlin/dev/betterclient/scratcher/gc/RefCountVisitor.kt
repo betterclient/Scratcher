@@ -323,7 +323,12 @@ class RefCountVisitor(
             if (type.isRefCounted() && arg.isReturningPlusOne() && arg !is LocalVariableExpression && !isConstructor) {
                 val temp = LocalVariable("compiler@gc_arg_${getUniqueName()}", type)
                 addStatements(listOf(VariableStatement(arg, temp, null)))
-                if (isInWhileCondition && whileCondTempsStack.isNotEmpty()) {
+                val closureStoredInList = func.sourceAST.simplePath == "list" &&
+                    func.name.substringBefore('$') in setOf("add", "insert", "set") &&
+                    arg is CallExpression && arg.func.name.startsWith("newlambda::Closure@")
+                if (closureStoredInList) {
+                    activeScopes.firstOrNull()?.add(temp)
+                } else if (isInWhileCondition && whileCondTempsStack.isNotEmpty()) {
                     whileCondTempsStack.last().add(temp to arg)
                 } else {
                     activeScopes.lastOrNull()?.add(temp)
@@ -372,11 +377,14 @@ class RefCountVisitor(
         val nonNull = this.asNonNull()
         if (nonNull is ArrayType) return true
         if (nonNull is SealedEnumType) return true
+        if (nonNull is FunctionType) return findClosureStruct(nonNull) != null
         if (nonNull is SimpleType) {
-            return (compilationContext.asts.values.flatMap { it.structs } +
-                    CompilationContext.std.compilerLib.structs +
-                    CompilationContext.std.lambdaLib.structs +
-                    CompilationContext.std.listPoolLib.structs).any { it.type.asNonNull() == nonNull }
+            return buildList {
+                this@RefCountVisitor.compilationContext.asts.values.flatMapTo(this) { it.structs }
+                addAll(CompilationContext.std.compilerLib.structs)
+                addAll(CompilationContext.std.lambdaLib.structs)
+                addAll(CompilationContext.std.listPoolLib.structs)
+            }.any { it.type.asNonNull() == nonNull }
         }
         return false
     }
@@ -387,6 +395,9 @@ class RefCountVisitor(
                 val struct = targetType.sourceAST.structs.find { it.name == targetType.name } ?: return null
                 val decFunc = structDecs[struct] ?: return null
                 ExpressionStatement(CallExpression(decFunc, listOf(expr), null), null)
+            }
+            is FunctionType -> findClosureStruct(targetType)?.let { structDecs[it] }?.let {
+                ExpressionStatement(CallExpression(it, listOf(expr), null), null)
             }
             is ArrayType -> {
                 val decFunc = generateDecList(targetType)

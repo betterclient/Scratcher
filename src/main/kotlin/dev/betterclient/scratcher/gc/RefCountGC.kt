@@ -134,6 +134,7 @@ object RefCountGC {
                 it.code.add(VariableAssignmentStatement(ParameterExpression(ptrArg, null), struct.parameters[0], struct, IntLiteral((-1).toBigInteger(), null), null)) //long story
 
                 struct.parameters.drop(1).forEach { par ->
+                    if (struct.name.startsWith("Closure@") && par.name == "func") return@forEach
                     val fieldExpr = MemberExpression(
                         expression = ParameterExpression(ptrArg, null),
                         member = par,
@@ -419,6 +420,9 @@ object RefCountGC {
                 val targetStruct = targetType.sourceAST.structs.find { it.name == targetType.name } ?: return null
                 val decFunc = structDecs[targetStruct] ?: return null
                 ExpressionStatement(CallExpression(decFunc, listOf(expr), null), null)
+            }
+            is FunctionType -> findClosureStruct(targetType)?.let { structDecs[it] }?.let {
+                ExpressionStatement(CallExpression(it, listOf(expr), null), null)
             }
             is ArrayType -> {
                 val decListFunc = getOrCreateDecArray(targetType, lib, structDecs)

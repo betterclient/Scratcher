@@ -44,7 +44,8 @@ private fun Type.gcFieldDescriptor(): String {
         return findGC(boxed).toString()
     }
     val nonNull = asNonNull()
-    if (nonNull.isPrimitive || nonNull is FunctionType || nonNull.isEnumType()) return "p"
+    if (nonNull is FunctionType) return findClosureStruct(nonNull)?.let { findGC(it.type).toString() } ?: "p"
+    if (nonNull.isPrimitive || nonNull.isEnumType()) return "p"
     if (nonNull is ArrayType) {
         val inner = nonNull.raw()
         val prefix = "l".repeat(nonNull.toString().count { '[' == it })
@@ -55,7 +56,9 @@ private fun Type.gcFieldDescriptor(): String {
 
 data class StructGCInfo(val type: Type, val struct: Struct) : GCInfo() {
     override fun toFieldList(): List<String> {
-        return struct.parameters.map { it.type.gcFieldDescriptor() }
+        return struct.parameters.map {
+            if (struct.name.startsWith("Closure@") && it.name == "func") "p" else it.type.gcFieldDescriptor()
+        }
     }
 }
 data class StackGCInfo(val stack: List<Type>, val func: Function) : GCInfo() {
@@ -77,10 +80,24 @@ fun findGC(type: Type): Int {
         return gcNames.find { it is StructGCInfo && it.struct.name == "StringBox" }?.name ?: -999
     }
     val nonNullType = type.asNonNull()
-    if (nonNullType.isPrimitive || nonNullType is FunctionType || nonNullType.isEnumType()) return 0
+    if (nonNullType is FunctionType) return findClosureStruct(nonNullType)?.let { findGC(it.type) } ?: 0
+    if (nonNullType.isPrimitive || nonNullType.isEnumType()) return 0
 
     if (nonNullType is SealedEnumType) {
         return gcNames.find { it is SealedEnumGCInfo && it.type.asNonNull() == nonNullType }?.name ?: -999
     }
     return gcNames.find { it is StructGCInfo && it.type.asNonNull() == nonNullType }?.name ?: -999
+}
+
+fun findClosureStruct(functionType: FunctionType): Struct? {
+    val capturesType = CompilationContext.std.lambdaLib.sealedEnums
+        .find { it.name == "LambdaCaptures" }?.type?.asNonNull() ?: return null
+    return CompilationContext.std.lambdaLib.structs.firstOrNull { struct ->
+        if (!struct.name.startsWith("Closure@")) return@firstOrNull false
+        val targetType = struct.parameters.firstOrNull { it.name == "func" }?.type as? FunctionType
+            ?: return@firstOrNull false
+        targetType.parameterTypes.firstOrNull()?.asNonNull() == capturesType &&
+            targetType.parameterTypes.drop(1) == functionType.parameterTypes &&
+            targetType.returnType == functionType.returnType
+    }
 }

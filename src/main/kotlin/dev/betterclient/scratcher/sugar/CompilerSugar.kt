@@ -31,8 +31,7 @@ object Desugaring {
         SealedEnumDesugaring,
         DynamicDispatchHandler,
 
-        ShortCircuit,
-        StackTraces
+        ShortCircuit
     )
 
     fun apply(
@@ -65,6 +64,11 @@ object Desugaring {
         DynamicDispatchHandler.apply(callGraph.keys.first(), callGraph, context)
         functions.addAll(CompilationContext.std.dynamicDispatchLib.functions)
         context.generateGCNames()
+    }
+
+    fun applyStackTraces(functions: List<Function>, context: CompilationContext) {
+        val callGraph = generateCallGraph(functions)
+        callGraph.keys.forEach { StackTraces.apply(it, callGraph, context) }
     }
 }
 

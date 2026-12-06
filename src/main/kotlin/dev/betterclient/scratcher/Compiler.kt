@@ -130,6 +130,11 @@ class Compiler(
         reachableFunctions.clear()
         reachableFunctions.addAll(uniqueFunctions)
 
+        if (this.options.experimental.stackTraces) {
+            print("Stack traces")
+            Desugaring.applyStackTraces(reachableFunctions, context)
+        }
+
         print("Lower expressions")
         reachableFunctions.forEach { CallExpressionLowering(it).run() }
         reachableFunctions.forEach { it.returnType = PrimitiveType.Void }

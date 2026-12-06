@@ -19,6 +19,7 @@ import dev.betterclient.scratcher.ast.Type
 import dev.betterclient.scratcher.ast.VariableAssignmentStatement
 import dev.betterclient.scratcher.ast.VariableStatement
 import dev.betterclient.scratcher.ast.parser.CompilationContext
+import dev.betterclient.scratcher.gc.SealedEnumGCInfo
 import dev.betterclient.scratcher.gc.StructGCInfo
 import dev.betterclient.scratcher.gc.addGC
 import dev.betterclient.scratcher.optimize.ASTVisitor
@@ -37,6 +38,7 @@ class LambdaClosureConversion(
     ).also {
         CompilationContext.std.lambdaLib.sealedEnums.add(it)
         ctx.types.add(it.type)
+        addGC(SealedEnumGCInfo(it.type, it))
     }
 
     val boxTypes = mutableMapOf<Type, Struct>()

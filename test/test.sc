@@ -4,7 +4,7 @@ import except::panic;
 import array::*;
 
 on GreenFlag {
-    bool[] meow = [false, false];
+    bool[] meow = arrayOf(5, (int index) -> false);
 
     meow(meow);
 }
