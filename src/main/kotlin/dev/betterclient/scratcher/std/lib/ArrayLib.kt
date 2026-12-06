@@ -80,6 +80,24 @@ object ArrayLib {
                 )
             }
         } else {
+            if (CompilationContext.options.experimental.stackTraces) {
+                editor.compile(
+                    lib,
+                    "replaceWS",
+                ) {
+                    val stacktrace = arg("stacktrace", PrimitiveType.Str)
+                    val list = arg("list", PrimitiveType.Integer)
+                    val item = arg("item", PrimitiveType.Integer)
+                    val index = arg("index", PrimitiveType.Integer)
+                    checkOutOfBoundsWS(stacktrace, "replace", list, index, if (CompilationContext.options.obfuscation.enabled) {
+                        "".sc
+                    } else {
+                        "replace: Unable to find item ".sc concat index concat " in list: ".sc concat list concat " length: ".sc concat MemoryLib.heap[list + lengthOffset.sc]
+                    })
+
+                    MemoryLib.heap[list + dataOffset.sc + index] = item
+                }
+            }
             editor.compile(
                 lib,
                 "replace",
@@ -95,6 +113,7 @@ object ArrayLib {
 
                 MemoryLib.heap[list + dataOffset.sc + index] = item
             }
+
         }
 
         itemAt = if (CompilationContext.options.performance.disableIndexOutOfBounds) {
@@ -121,6 +140,25 @@ object ArrayLib {
                 )
             }
         } else {
+            if (CompilationContext.options.experimental.stackTraces) {
+                editor.compile(
+                    lib,
+                    "itemAtWS",
+                ) {
+                    val stacktrace = arg("stacktrace", PrimitiveType.Str)
+                    val list = arg("list", PrimitiveType.Integer)
+                    val index = arg("index", PrimitiveType.Integer)
+                    val returnVal = returnArg(PrimitiveType.Integer)
+                    checkOutOfBoundsWS(stacktrace, "itemAt", list, index, if (CompilationContext.options.obfuscation.enabled) {
+                        "".sc
+                    } else {
+                        "itemAt: Unable to find item ".sc concat index concat " in list: ".sc concat list concat " length: ".sc concat MemoryLib.heap[list + lengthOffset.sc]
+                    })
+
+                    MemoryLib.heap[returnVal] = MemoryLib.heap[list + dataOffset.sc + index]
+                }
+            }
+
             editor.compile(
                 lib,
                 "itemAt",
@@ -215,6 +253,24 @@ object ArrayLib {
         }
         control.ifThen(index lt 0.sc) {
             call(ExceptionLib.panic, "Scratcher runtime error: IndexOutOfBounds: ".sc concat error)
+        }
+    }
+
+    private fun CodeBuilder.checkOutOfBoundsWS(
+        stackTrace: DSLExpression,
+        funcName: String,
+
+        list: DSLExpression,
+        index: DSLExpression,
+        error: DSLExpression
+    ) {
+        val stackTraceThingy = stackTrace.concat("\narray::${funcName}".sc)
+        val length = MemoryLib.heap[list + lengthOffset.sc]
+        control.ifThen(index gt (length - 1.sc)) {
+            call(ExceptionLib.panicWithStackTrace, stackTraceThingy, "Scratcher runtime error: IndexOutOfBounds: ".sc concat error)
+        }
+        control.ifThen(index lt 0.sc) {
+            call(ExceptionLib.panicWithStackTrace, stackTraceThingy, "Scratcher runtime error: IndexOutOfBounds: ".sc concat error)
         }
     }
 }

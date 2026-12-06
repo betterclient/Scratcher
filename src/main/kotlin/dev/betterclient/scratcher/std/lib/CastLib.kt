@@ -3,6 +3,7 @@ package dev.betterclient.scratcher.std.lib
 import dev.betterclient.scratcher.ast.ASTFile
 import dev.betterclient.scratcher.ast.Parameter
 import dev.betterclient.scratcher.ast.PrimitiveType
+import dev.betterclient.scratcher.ast.parser.CompilationContext
 import dev.betterclient.scratcher.codegen.ScratchEditor
 import dev.betterclient.scratcher.codegen.opcode.MathOp
 import dev.betterclient.scratcher.std.dsl.*
@@ -134,6 +135,9 @@ object CastLib {
             )
         }
 
+        if (CompilationContext.options.experimental.stackTraces)
+            initStackTraceVariants(lib, editor)
+
         compileInline(
             lib,
             "toStr",
@@ -159,6 +163,76 @@ object CastLib {
             returnType = PrimitiveType.Str,
         ) { args ->
             args[0]
+        }
+    }
+
+    fun initStackTraceVariants(lib: ASTFile, editor: ScratchEditor) {
+        fun CodeBuilder.panicWithStackTrace(stackTrace: DSLExpression, text: String, funcName: String) {
+            call(ExceptionLib.panicWithStackTrace, stackTrace.concat("\ncast::${funcName}".sc), text.sc)
+        }
+
+        editor.compile(lib, "toFloatWS", userAccessible = false) {
+            val stacktrace = arg("stacktrace", PrimitiveType.Str)
+            val str = arg("str", PrimitiveType.Str)
+            val returnArg = returnArg(PrimitiveType.Float)
+
+            control.ifElse(
+                condition = (str * 1.sc) equals str,
+                thenBlock = {
+                    MemoryLib.heap[returnArg] = str
+                },
+                elseBlock = {
+                    panicWithStackTrace(stacktrace, "Not a float!", "toFloat")
+                }
+            )
+        }
+
+        editor.compile(lib, "toIntWS", userAccessible = false) {
+            val stacktrace = arg("stacktrace", PrimitiveType.Str)
+            val str = arg("str", PrimitiveType.Str)
+            val returnArg = returnArg(PrimitiveType.Integer)
+
+            control.ifElse(
+                condition = ((str * 1.sc) equals str) and (str.math(MathOp.FLOOR) equals str),
+                thenBlock = {
+                    MemoryLib.heap[returnArg] = str
+                },
+                elseBlock = {
+                    panicWithStackTrace(stacktrace, "Not an integer!", "toInt")
+                }
+            )
+        }
+
+        editor.compile(lib, "toBoolWS", userAccessible = false) {
+            val stacktrace = arg("stacktrace", PrimitiveType.Str)
+            val str = arg("str", PrimitiveType.Str)
+            val returnArg = returnArg(PrimitiveType.Bool)
+
+            control.ifElse(
+                condition = (str equals "true".sc) or (str equals "false".sc),
+                thenBlock = {
+                    MemoryLib.heap[returnArg] = str
+                },
+                elseBlock = {
+                    panicWithStackTrace(stacktrace, "Not a boolean!", "toBool")
+                }
+            )
+        }
+
+        editor.compile(lib, "toCharWS", userAccessible = false) {
+            val stacktrace = arg("stacktrace", PrimitiveType.Str)
+            val str = arg("str", PrimitiveType.Str)
+            val returnArg = returnArg(PrimitiveType.Char)
+
+            control.ifElse(
+                condition = str.length equals 1.sc,
+                thenBlock = {
+                    MemoryLib.heap[returnArg] = str
+                },
+                elseBlock = {
+                    panicWithStackTrace(stacktrace, "Not a char!", "toChar")
+                }
+            )
         }
     }
 }

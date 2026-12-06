@@ -20,11 +20,13 @@ object DebugMain {
             PerformanceOptions(
                 optimizationMode = OptimizationMode.OFF,
             ),
-            ExperimentalOptions()
+            ExperimentalOptions(
+                stackTraces = true
+            )
         )
 
         val compiler = Compiler(
-            File("examples/cube/cube.sc"),
+            File("test/test.sc"),
             outFile = File("out.sb3"),
             inputProj = null,
             options = options,

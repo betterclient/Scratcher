@@ -13,6 +13,7 @@ import dev.betterclient.scratcher.sugar.nullability.SafeNullOperations
 import dev.betterclient.scratcher.sugar.other.CaseSensitiveEquals
 import dev.betterclient.scratcher.sugar.other.SealedEnumDesugaring
 import dev.betterclient.scratcher.sugar.other.ShortCircuit
+import dev.betterclient.scratcher.sugar.other.StackTraces
 import dev.betterclient.scratcher.sugar.`when`.WhenDesugaring
 
 object Desugaring {
@@ -30,7 +31,8 @@ object Desugaring {
         SealedEnumDesugaring,
         DynamicDispatchHandler,
 
-        ShortCircuit
+        ShortCircuit,
+        StackTraces
     )
 
     fun apply(

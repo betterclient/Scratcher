@@ -61,14 +61,26 @@ class EntrypointTranslator(
 
         val index = if (localSize == 0) "-1".scratch else ListExpressions.ItemAtIndex(MemoryLib.heap, reservedIndex.toString().scratch)
 
-        val call = if (listener.event is EventListener.ProcedureCall) {
+        val args = if (listener.event is EventListener.ProcedureCall) {
+            listOf(index) + listener.event.func.parent.prototype.arguments.map { LiteralExpression(it.asValue!!) } //with our args
+        } else {
+            listOf(index)
+        }
+
+        val call = if (CompilationContext.options.experimental.stackTraces) {
+            val trace = if (listener.event is EventListener.ProcedureCall) {
+                "Exported function ${listener.sourceAST.simplePath}::${func.name}"
+            } else {
+                "GreenFlag block in ${listener.sourceAST.simplePath}"
+            }.scratch
+
             CallFunction(
-                toScratch(func), listOf(index) //call the entrypoint
-                     + listener.event.func.parent.prototype.arguments.map { LiteralExpression(it.asValue!!) } //with our args
+                toScratch(func),
+                args.toMutableList().apply { add(1, trace) }
             )
         } else {
             CallFunction(
-                toScratch(func), listOf(index) //call the entrypoint
+                toScratch(func), args
             )
         }
 
@@ -122,13 +134,17 @@ class EntrypointTranslator(
 
                 list.add(CallFunction(
                     topLevelInit,
-                    listOf(
+                    mutableListOf(
                         if (index == -1) {
                             "-1".scratch
                         } else {
                             ListExpressions.ItemAtIndex(MemoryLib.heap, index.toString().scratch)
                         }
-                    )
+                    ).also {
+                        if (CompilationContext.options.experimental.stackTraces) {
+                            it.add(0, "Compiler generated reset event".scratch)
+                        }
+                    }
                 ))
 
                 if (CompilationContext.options.gc.markAndSweepGC) {
