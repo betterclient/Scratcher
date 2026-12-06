@@ -1,11 +1,14 @@
 package dev.betterclient.scratcher.std.lib
 
 import dev.betterclient.scratcher.ast.ASTFile
+import dev.betterclient.scratcher.ast.InlineStandardLibFunction
+import dev.betterclient.scratcher.ast.Parameter
 import dev.betterclient.scratcher.ast.PrimitiveType
 import dev.betterclient.scratcher.ast.StandardLibASTFunction
 import dev.betterclient.scratcher.codegen.ScratchEditor
 import dev.betterclient.scratcher.codegen.opcode.StopMode
 import dev.betterclient.scratcher.std.dsl.compile
+import dev.betterclient.scratcher.std.dsl.compileInline
 import dev.betterclient.scratcher.std.dsl.concat
 import dev.betterclient.scratcher.std.dsl.equals
 import dev.betterclient.scratcher.std.dsl.sc
@@ -17,7 +20,7 @@ object ExceptionLib {
     lateinit var assertWithStackTrace: StandardLibASTFunction
 
     lateinit var getStackTrace: StandardLibASTFunction
-    lateinit var getStackTraceWS: StandardLibASTFunction
+    lateinit var getStackTraceWS: InlineStandardLibFunction
 
     fun init(lib: ASTFile, editor: ScratchEditor) {
         panic = editor.compile(lib, "panic") {
@@ -74,10 +77,14 @@ object ExceptionLib {
             MemoryLib.heap[returnArg] = "Stack traces are disabled!".sc
         }
 
-        getStackTraceWS = editor.compile(lib, "getStackTraceWS", userAccessible = false) {
-            val stackTrace = arg("stackTrace", PrimitiveType.Str)
-            val returnArg = returnArg(PrimitiveType.Str)
-            MemoryLib.heap[returnArg] = stackTrace
+        getStackTraceWS = compileInline(
+            lib,
+            "getStackTraceWS",
+            parameters = mutableListOf(Parameter("stackTrace", PrimitiveType.Str)),
+            returnType = PrimitiveType.Str,
+            userAccessible = false
+        ) {
+            it[0]
         }
     }
 }
