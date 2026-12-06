@@ -88,6 +88,14 @@ class FunctionResolver(
         }
 
         if (structTemplate != null) {
+            if (expectedArgListTypes.size != structTemplate.parameters.size) {
+                return this.reporter.error(
+                    position!!,
+                    ast,
+                    "Struct ${structTemplate.name} expects ${structTemplate.parameters.size} argument(s), got ${expectedArgListTypes.size}"
+                )
+            }
+
             val bindings = mutableMapOf<String, Type>()
             var matches = true
 
