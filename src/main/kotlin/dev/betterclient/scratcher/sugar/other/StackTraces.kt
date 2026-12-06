@@ -31,6 +31,7 @@ object StackTraces : CompilerSugar() {
         val rewriteFuncs = mapOf(
             ExceptionLib.panic to ExceptionLib.panicWithStackTrace,
             ExceptionLib.assertNonNull to ExceptionLib.assertWithStackTrace,
+            ExceptionLib.getStackTrace to ExceptionLib.getStackTraceWS,
 
             getFuncPair(CompilationContext.std.castLib, "toInt"),
             getFuncPair(CompilationContext.std.castLib, "toFloat"),

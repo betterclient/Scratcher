@@ -2,8 +2,8 @@ package dev.betterclient.scratcher.ast.parser
 
 import dev.betterclient.scratcher.ast.*
 import dev.betterclient.scratcher.ast.Function
-import dev.betterclient.scratcher.ast.parser.CompilationContext
 import dev.betterclient.scratcher.std.lib.ArrayLib
+import dev.betterclient.scratcher.std.lib.ExceptionLib
 import org.antlr.v4.kotlinruntime.ast.Position
 
 class TypeAnalysis(val reporter: ErrorReporter, val ctx: CompilationContext, val ast: ASTFile) {
@@ -281,6 +281,10 @@ class TypeAnalysis(val reporter: ErrorReporter, val ctx: CompilationContext, val
             }
             is TypeLiteral -> expr.type
             is CallExpression -> {
+                if (expr.func == ExceptionLib.getStackTrace && !ctx.options.experimental.stackTraces) {
+                    expr.position?.let { this.reporter.warn(ast, it, "Stack traces are disabled!") }
+                }
+
                 if (ArrayLib.arrayFuncs.contains(expr.func)) {
                     ArrayLib.getActualReturnType(expr) { getActualTypeOrThrow(it, function) }
                 } else {

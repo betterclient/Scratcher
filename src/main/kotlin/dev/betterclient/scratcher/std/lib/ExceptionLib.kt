@@ -16,6 +16,9 @@ object ExceptionLib {
     lateinit var panicWithStackTrace: StandardLibASTFunction
     lateinit var assertWithStackTrace: StandardLibASTFunction
 
+    lateinit var getStackTrace: StandardLibASTFunction
+    lateinit var getStackTraceWS: StandardLibASTFunction
+
     fun init(lib: ASTFile, editor: ScratchEditor) {
         panic = editor.compile(lib, "panic") {
             val message = arg("message", PrimitiveType.Str)
@@ -64,6 +67,17 @@ object ExceptionLib {
                     MemoryLib.heap[out] = value
                 }
             )
+        }
+
+        getStackTrace = editor.compile(lib, "getStackTrace") {
+            val returnArg = returnArg(PrimitiveType.Str)
+            MemoryLib.heap[returnArg] = "Stack traces are disabled!".sc
+        }
+
+        getStackTraceWS = editor.compile(lib, "getStackTraceWS", userAccessible = false) {
+            val stackTrace = arg("stackTrace", PrimitiveType.Str)
+            val returnArg = returnArg(PrimitiveType.Str)
+            MemoryLib.heap[returnArg] = stackTrace
         }
     }
 }

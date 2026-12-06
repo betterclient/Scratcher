@@ -1,6 +1,6 @@
 import cast;
 import looks;
-import except::panic;
+import except::getStackTrace;
 import array::*;
 
 on GreenFlag {
@@ -10,5 +10,5 @@ on GreenFlag {
 }
 
 void meow(bool[] arr) {
-    cast::toStr(arr[125]);
+    looks::say("${getStackTrace()}");
 }
