@@ -5,7 +5,8 @@ data class CompilationOptions(
     val std: StandardLibraryOptions = StandardLibraryOptions(),
     val gc: GCOptions = GCOptions(),
     val performance: PerformanceOptions = PerformanceOptions(),
-    val experimental: ExperimentalOptions = ExperimentalOptions()
+    val experimental: ExperimentalOptions = ExperimentalOptions(),
+    val detailedSealedCasts: Boolean = false
 )
 
 data class ObfuscationOptions(

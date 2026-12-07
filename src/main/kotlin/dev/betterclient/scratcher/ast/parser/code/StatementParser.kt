@@ -457,7 +457,7 @@ class StatementParser(
                     )
                 }
                 else -> {
-                    error("Not mutable", targetExpr.position!!)
+                    error("Not mutable", targetExpr.position?: position!!)
                 }
             }
         } else {

@@ -127,7 +127,12 @@ class CLICompilationSettings : OptionGroup("Compilation settings") {
     val debug by option(
         "--debug",
         help = "debug build: disables obfuscation, optimization and inline struct init, forces index out " +
-                "of bounds checks and the runtime type checker on, and enables stack traces"
+                "of bounds checks and the runtime type checker on, enables stack traces and detailed sealed enum cast errors"
+    ).flag(default = false)
+
+    val detailedSealedCasts by option(
+        "--detailed-sealed-casts",
+        help = "include the found variant in sealed enum cast errors"
     ).flag(default = false)
 
     //obfuscation
@@ -200,6 +205,7 @@ class CLICompilationSettings : OptionGroup("Compilation settings") {
             if (inlineStructInit) add("--inline-struct-init ignored by --debug (forced off)")
             if (disableIndexOutOfBounds) add("--disable-index-out-of-bounds ignored by --debug (checks forced on)")
             if (disableTypeChecker) add("--disable-type-checker ignored by --debug (checks forced on)")
+            if (!detailedSealedCasts) add("--detailed-sealed-casts forced on by --debug")
         }
 
     val asOptions: CompilationOptions
@@ -229,6 +235,7 @@ class CLICompilationSettings : OptionGroup("Compilation settings") {
                 dummySprite = dummySprite,
                 turbowarp = turbowarp,
                 stackTraces = stackTraces || debug
-            )
+            ),
+            detailedSealedCasts = detailedSealedCasts || debug
         )
 }

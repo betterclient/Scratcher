@@ -91,6 +91,51 @@ object SealedEnumDesugaring : CompilerSugar() {
                     )
                 }
 
+                fun panic(message: String) = ExpressionStatement(
+                    CallExpression(
+                        func = ExceptionLib.panic,
+                        arguments = listOf(StringLiteral(message, position)),
+                        position = position
+                    ),
+                    position
+                )
+
+                val castFailure = CodeBlock()
+                if (CompilationContext.options.obfuscation.enabled) {
+                    castFailure.code.add(panic("Scratcher runtime error: Cast"))
+                } else if (CompilationContext.options.detailedSealedCasts) {
+                    var nextFailure = castFailure
+                    sealedEnum.types.forEachIndexed { index, variant ->
+                        val elseBlock = CodeBlock()
+                        val variantTag = if (variant.parameters.isEmpty()) -index - 1 else index
+                        nextFailure.code.add(
+                            IfElseStatement(
+                                condition = BinaryExpression(
+                                    tagExpression,
+                                    BinaryOperator.EQUAL,
+                                    IntLiteral(variantTag.toBigInteger(), position),
+                                    position
+                                ),
+                                thenBlock = CodeBlock().also {
+                                    it.code.add(panic(
+                                        "Scratcher runtime error: Type error when casting to: ${targetVariant.sourceAST.simplePath}::${targetVariant.name}, found: ${variant.sourceAST.simplePath}::${variant.name}"
+                                    ))
+                                },
+                                elseBlock = elseBlock,
+                                position = position
+                            )
+                        )
+                        nextFailure = elseBlock
+                    }
+                    nextFailure.code.add(panic(
+                        "Scratcher runtime error: Type error when casting to: ${targetVariant.sourceAST.simplePath}::${targetVariant.name}, found: unknown"
+                    ))
+                } else {
+                    castFailure.code.add(panic(
+                        "Scratcher runtime error: Type error when casting to: ${targetVariant.sourceAST.simplePath}::${targetVariant.name}"
+                    ))
+                }
+
                 return StatementExpression(
                     statements = listOf(
                         VariableStatement(visitedExpr, enumValue, position),
@@ -101,22 +146,7 @@ object SealedEnumDesugaring : CompilerSugar() {
                                 IntLiteral(tag.toBigInteger(), position),
                                 position
                             ),
-                            thenBlock = CodeBlock().also {
-                                it.code.add(
-                                    ExpressionStatement(
-                                        CallExpression(
-                                            func = ExceptionLib.panic,
-                                            arguments = listOf(StringLiteral(if (CompilationContext.options.obfuscation.enabled) {
-                                                "Scratcher runtime error: Cast"
-                                            } else {
-                                                "Scratcher runtime error: Type error when casting to: ${targetVariant.sourceAST.simplePath}::${targetVariant.name}"
-                                            }, position)),
-                                            position = position
-                                        ),
-                                        position
-                                    )
-                                )
-                            },
+                            thenBlock = castFailure,
                             position = position
                         )
                     ),
