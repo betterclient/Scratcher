@@ -8,6 +8,7 @@ import dev.betterclient.scratcher.getUniqueName
 import dev.betterclient.scratcher.optimize.*
 import org.antlr.v4.kotlinruntime.ast.Position
 import java.math.BigInteger
+import java.util.IdentityHashMap
 
 object FunctionInlining : Optimization("Function inlining") {
     override fun apply(
@@ -40,9 +41,13 @@ object FunctionInlining : Optimization("Function inlining") {
         val prepend = mutableListOf<Statement>()
 
         //put args in variables (this will be inlined in later optimizations if only used once)
-        val argVars = func.parameters.associateWith { LocalVariable("FunctionInlining@${it.name}${getUniqueName()}", it.type) }
+        val argVars = IdentityHashMap<Parameter, LocalVariable>().apply {
+            func.parameters.forEach {
+                put(it, LocalVariable("FunctionInlining@${it.name}${getUniqueName()}", it.type))
+            }
+        }
         args.forEachIndexed { index, arg ->
-            prepend.add(VariableStatement(arg, argVars.values.toList()[index], arg.position))
+            prepend.add(VariableStatement(arg, argVars[func.parameters[index]]!!, arg.position))
         }
         val returnVar = LocalVariable("FunctionInlining@${func.name}@return${getUniqueName()}", func.returnType)
         if (func.returnType != PrimitiveType.Void) {
