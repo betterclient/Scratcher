@@ -189,6 +189,40 @@ class SimpleTests {
     }
 
     @Test
+    fun `list string reads unbox values`() {
+        compileAndRun("""
+            import list::*;
+            import looks::say;
+
+            on GreenFlag {
+                List<str> values = newList();
+                values.add("first");
+                values.add("second");
+
+                say(values[0]);
+                say(values.get(1));
+                say(values.removeAt(0));
+                say(values[0]);
+
+                List<str?> nullableValues = newList();
+                nullableValues.add(null);
+                nullableValues.add("still boxed");
+                if(nullableValues[0] == null) {
+                    say("null preserved");
+                }
+                say(nullableValues[1]!!);
+            }
+        """.trimIndent()) {
+            assertSay("first")
+            assertSay("second")
+            assertSay("first")
+            assertSay("second")
+            assertSay("null preserved")
+            assertSay("still boxed")
+        }
+    }
+
+    @Test
     fun `sealed enums`() {
         val code = $$"""
             import looks::say;

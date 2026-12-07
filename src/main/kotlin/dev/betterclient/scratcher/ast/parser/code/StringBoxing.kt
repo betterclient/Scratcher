@@ -12,7 +12,7 @@ object StringBoxing {
     fun autoConvert(expr: Expression, expectedType: Type?): Expression {
         if (expectedType == null) return expr
 
-        return boxIfNeeded(expr, expectedType)
+        return unboxIfNeeded(boxIfNeeded(expr, expectedType), expectedType)
     }
 
     fun boxIfNeeded(expr: Expression, expectedType: Type?): Expression {
