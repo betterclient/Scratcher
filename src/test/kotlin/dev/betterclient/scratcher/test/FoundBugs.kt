@@ -54,4 +54,19 @@ class FoundBugs {
             assertSay("3")
         }
     }
+
+    @Test
+    fun `compatible function types dispatch to the matching captured lambda`() = compileAndRun("""
+            import looks::say;
+
+            on GreenFlag {
+                int intBase = 10;
+                float floatBase = 1.5;
+                (int) -> int intLambda = (int x) -> intBase + x;
+                (int) -> float floatLambda = (int x) -> floatBase + x;
+                say("${'$'}{floatLambda(2)}");
+            }
+        """.trimIndent()) {
+        assertSay("3.5")
+    }
 }

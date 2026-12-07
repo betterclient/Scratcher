@@ -13,20 +13,28 @@ import java.math.BigInteger
 
 object DynamicDispatchHandler : CompilerSugar() {
     override fun apply(func: Function, graph: TCallGraph, context: CompilationContext) {
-        val literalTypes = mutableMapOf<FunctionType, MutableSet<Function>>()
-        graph.keys.forEach { countLiterals(it, literalTypes) }
-        val dispatchers = literalTypes.keys.zip(
-            literalTypes.map { (func, literals) ->
-                createDispatcher(func, literals.toMutableList())
+        val literals = mutableListOf<Function>()
+        val dynamicTypes = mutableSetOf<FunctionType>()
+        graph.keys.forEach { collectDynamicCalls(it, literals, dynamicTypes) }
+        val literalIds = literals.withIndex().associate { (index, literal) -> literal to index }
+        val dispatchers = dynamicTypes.associateWith { type ->
+            val targets = literals.filter { FunctionType.from(it).isAssignable(type) }
+            if (targets.isEmpty()) {
+                throw GeneralCompilerException("No function literal found for dynamic signature: $type")
             }
-        ).toMap()
+            createDispatcher(type, targets, literalIds)
+        }
 
         graph.keys.forEach {
-            rewriteToUseDispatcher(it, dispatchers)
+            rewriteToUseDispatcher(it, dispatchers, literalIds)
         }
     }
 
-    private fun rewriteToUseDispatcher(func: Function, dispatchers: Map<FunctionType, DispatcherConfig>) {
+    private fun rewriteToUseDispatcher(
+        func: Function,
+        dispatchers: Map<FunctionType, DispatcherConfig>,
+        literalIds: Map<Function, Int>
+    ) {
         visit(func, object : ASTVisitor() {
             override fun visitDynamicCallExpression(
                 function: Expression,
@@ -34,9 +42,8 @@ object DynamicDispatchHandler : CompilerSugar() {
                 type: FunctionType,
                 position: Position?
             ): Expression {
-                val dispatcher = dispatchers.entries.find { (literalType, _) ->
-                    literalType.isAssignable(type)
-                }?.value ?: throw GeneralCompilerException("No compatible dynamic dispatch target found for signature: $type")
+                val dispatcher = dispatchers[type]
+                    ?: throw GeneralCompilerException("No dynamic dispatch target found for signature: $type")
 
                 return CallExpression(
                     func = dispatcher.dispatcher,
@@ -46,17 +53,15 @@ object DynamicDispatchHandler : CompilerSugar() {
             }
 
             override fun visitFunctionLiteral(func: Function, position: Position?): Expression {
-                return IntLiteral(
-                    dispatchers[FunctionType.from(func)]!!.targets.indexOf(func).toBigInteger(),
-                    position
-                )
+                return IntLiteral(literalIds[func]!!.toBigInteger(), position)
             }
         })
     }
 
     private fun createDispatcher(
         func: FunctionType,
-        literals: MutableList<Function>
+        literals: List<Function>,
+        literalIds: Map<Function, Int>
     ): DispatcherConfig {
         val args = func.parameterTypes.mapIndexed { i, it -> Parameter("par$i", it) }
         val pars = listOf(Parameter("funcIndex", PrimitiveType.Integer)) + args
@@ -75,21 +80,35 @@ object DynamicDispatchHandler : CompilerSugar() {
                     it.code.addAll(generateTree(
                         literals,
                         pars[0],
-                        args
+                        args,
+                        literalIds
                     ))
                 }
             ).also {
                 CompilationContext.std.dynamicDispatchLib.functions.add(it)
             },
-            targets = literals
         )
     }
 
-    private fun countLiterals(func: Function, out: MutableMap<FunctionType, MutableSet<Function>>) {
+    private fun collectDynamicCalls(
+        func: Function,
+        literals: MutableList<Function>,
+        dynamicTypes: MutableSet<FunctionType>
+    ) {
         visit(func, object : ASTVisitor() {
             override fun visitFunctionLiteral(func: Function, position: Position?): Expression {
-                out.computeIfAbsent(FunctionType.from(func)) { mutableSetOf() }.add(func)
+                if (func !in literals) literals.add(func)
                 return super.visitFunctionLiteral(func, position)
+            }
+
+            override fun visitDynamicCallExpression(
+                function: Expression,
+                args: List<Expression>,
+                type: FunctionType,
+                position: Position?
+            ): Expression {
+                dynamicTypes.add(type)
+                return super.visitDynamicCallExpression(function, args, type, position)
             }
         })
     }
@@ -98,6 +117,7 @@ object DynamicDispatchHandler : CompilerSugar() {
         literals: List<Function>,
         indexToFind: Parameter,
         args: List<Parameter>,
+        literalIds: Map<Function, Int>,
         lo: BigInteger = 0.toBigInteger(),
         hi: BigInteger = literals.lastIndex.toBigInteger()
     ): List<Statement> {
@@ -125,15 +145,15 @@ object DynamicDispatchHandler : CompilerSugar() {
             IfElseStatement(
                 condition = BinaryExpression(
                     left = ParameterExpression(indexToFind, null),
-                    right = IntLiteral(mid, null),
+                    right = IntLiteral(literalIds[literals[mid.toInt()]]!!.toBigInteger(), null),
                     operator = BinaryOperator.LESS_EQUAL,
                     position = null
                 ),
                 thenBlock = CodeBlock().also {
-                    it.code.addAll(generateTree(literals, indexToFind, args, lo, mid))
+                    it.code.addAll(generateTree(literals, indexToFind, args, literalIds, lo, mid))
                 },
                 elseBlock = CodeBlock().also {
-                    it.code.addAll(generateTree(literals, indexToFind, args, mid + BigInteger.ONE, hi))
+                    it.code.addAll(generateTree(literals, indexToFind, args, literalIds, mid + BigInteger.ONE, hi))
                 },
                 position = null
             )
@@ -141,7 +161,6 @@ object DynamicDispatchHandler : CompilerSugar() {
     }
 
     data class DispatcherConfig(
-        val dispatcher: Function,
-        val targets: List<Function>
+        val dispatcher: Function
     )
 }
