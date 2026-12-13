@@ -10,5 +10,5 @@ on GreenFlag {
 }
 
 void meow(bool[] arr) {
-    looks::say("${getStackTrace()}");
+    looks::say("${cast::toInt("aaaa")}");
 }

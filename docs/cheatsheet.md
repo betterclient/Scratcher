@@ -41,6 +41,7 @@
 
 ### `except`
 - `void panic(str message)`
+- `str getStackTrace()` (note: needs --stack-traces)
 
 ### `cast`
 - `float toFloatOrDefault(str value, float fallback)`
@@ -191,25 +192,45 @@ Pooled lists are 0-indexed.
 - `void outline(float x1, float y1, float x2, float y2, float x3, float y3, float color, float resolution)`
 - `float rgb(float r, float g, float b)`
 
-### `compact_list`
+### `compact_int_list`
 **Note**: Compact lists are 0 indexed.
 - `IntList newIntList()`
 - `IntList List<int>.toCompact()`
-- `List<int> IntList.fromCompact()`
-- `void IntList.add(int item)`
-- `int IntList.removeAt(int index)`
-- `bool IntList.remove(int item)`
 - `int IntList.length()`
 - `bool IntList.isEmpty()`
 - `bool IntList.isNotEmpty()`
+- `void IntList.add(int item)`
+- `void IntList.forEach((int) -> void action)`
+- `List<int> IntList.fromCompact()`
 - `int IntList.get(int index)`
 - `void IntList.set(int index, int item)`
+- `int IntList.removeAt(int index)`
 - `int IntList.indexOf(int item)`
+- `bool IntList.remove(int item)`
 - `bool IntList.contains(int item)`
 - `int? IntList.firstOrNull()`
 - `int? IntList.lastOrNull()`
-- `void IntList.forEach((int) -> void action)`
 - `IntList IntList.map((int) -> int action)`
+
+### `compact_float_list`
+
+- `FloatList newFloatList()`
+- `FloatList List<float>.toCompact()`
+- `int FloatList.length()`
+- `bool FloatList.isEmpty()`
+- `bool FloatList.isNotEmpty()`
+- `void FloatList.add(float item)`
+- `void FloatList.forEach((float) -> void action)`
+- `List<float> FloatList.fromCompact()`
+- `float FloatList.get(int index)`
+- `void FloatList.set(int index, float item)`
+- `float FloatList.removeAt(int index)`
+- `int FloatList.indexOf(float item)`
+- `bool FloatList.remove(float item)`
+- `bool FloatList.contains(float item)`
+- `float? FloatList.firstOrNull()`
+- `float? FloatList.lastOrNull()`
+- `FloatList FloatList.map((float) -> float action)`
 
 ## Syntax
 
@@ -465,4 +486,4 @@ The tracing collector can collect cyclic objects at the expense of being slower 
 ## Other stuff
 - String interpolation: `"Hi: ${1 + 1}"`
 - No smart casting.
-- No short-circuiting unless enabled in options.
+- Learn about the [CLI](cli.md) to configure scratcher features

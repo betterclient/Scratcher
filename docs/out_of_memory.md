@@ -13,10 +13,10 @@ But even with the garbage collectors, it is still possible to run out memory, to
 ## Compact lists
 Scratcher provides compact lists, a way to store a ton of data while only using a couple of elements in the heap.
 - They must be integer lists.
-- Based on the current garbage collection mode, compact lists can take 2-4 elements in the heap, while being able to represent up-to millions of integers, at the cost of lookup performance.
-- To use them, import the `compact_list` library:
+- Based on the current garbage collection mode, compact lists can take 2-4 elements in the heap, while being able to represent up-to millions of integers/float, at the cost of lookup performance.
+- To use them, import the `compact_int_list` or `compact_float_list` library:
 ```
-import compact_list::*;
+import compact_int_list::*;
 ```
 - Create a new compact list:
 ```
