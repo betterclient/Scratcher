@@ -64,7 +64,7 @@ object ExceptionLib {
             control.ifElse(
                 condition = value equals "null".sc,
                 thenBlock = {
-                    call(panicWithStackTrace, stackTrace.concat("\ncompiler@assertNonNull".sc), errorMsg)
+                    call(panicWithStackTrace, "compiler@assertNonNull\n".sc.concat(stackTrace), errorMsg)
                 },
                 elseBlock = {
                     MemoryLib.heap[out] = value

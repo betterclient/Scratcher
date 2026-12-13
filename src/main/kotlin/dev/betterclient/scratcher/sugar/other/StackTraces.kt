@@ -46,14 +46,14 @@ object StackTraces : CompilerSugar() {
             val location = if (it != null) "${it.start.line}:${it.start.column}" else "Unknown"
 
             val stackTraceLine = if (func.isEventListener) {
-                "\nEventListener ${func.sourceAST.simplePath}@$location"
+                "EventListener ${func.sourceAST.simplePath}@$location\n"
             } else {
-                "\n${func.sourceAST.simplePath}::${func.name}@$location"
+                "${func.sourceAST.simplePath}::${func.name}@$location\n"
             }
 
             ConcatExpression(
-                ParameterExpression(param, null),
                 StringLiteral(stackTraceLine, null),
+                ParameterExpression(param, null),
                 null
             )
         }

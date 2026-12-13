@@ -264,7 +264,7 @@ object ArrayLib {
         index: DSLExpression,
         error: DSLExpression
     ) {
-        val stackTraceThingy = stackTrace.concat("\narray::${funcName}".sc)
+        val stackTraceThingy = "array::${funcName}\n".sc.concat(stackTrace)
         val length = MemoryLib.heap[list + lengthOffset.sc]
         control.ifThen(index gt (length - 1.sc)) {
             call(ExceptionLib.panicWithStackTrace, stackTraceThingy, "Scratcher runtime error: IndexOutOfBounds: ".sc concat error)

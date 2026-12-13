@@ -168,7 +168,7 @@ object CastLib {
 
     fun initStackTraceVariants(lib: ASTFile, editor: ScratchEditor) {
         fun CodeBuilder.panicWithStackTrace(stackTrace: DSLExpression, text: String, funcName: String) {
-            call(ExceptionLib.panicWithStackTrace, stackTrace.concat("\ncast::${funcName}".sc), text.sc)
+            call(ExceptionLib.panicWithStackTrace, "cast::${funcName}\n".sc.concat(stackTrace), text.sc)
         }
 
         editor.compile(lib, "toFloatWS", userAccessible = false) {
