@@ -2,13 +2,9 @@ import cast;
 import looks;
 import except::getStackTrace;
 import array::*;
+import sensing::ask;
 
 on GreenFlag {
-    bool[] meow = arrayOf(5, (int index) -> false);
-
-    meow(meow);
-}
-
-void meow(bool[] arr) {
-    looks::say("${cast::toInt("aaaa")}");
+    int a = 0;
+    looks::say("0 < x <= 360: ${ a < cast::toInt(ask("number?")) <= 360 }");
 }

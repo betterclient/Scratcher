@@ -80,18 +80,7 @@ class ExpressionParser(
                 position = ctx.position
             )
 
-            is ScratcherLangParser.RelExprContext -> BinaryExpression(
-                left = parseExpression(ctx.expression(0)!!),
-                operator = when {
-                    ctx.GE() != null -> BinaryOperator.GREATER_EQUAL
-                    ctx.GT() != null -> BinaryOperator.GREATER_THAN
-                    ctx.LE() != null -> BinaryOperator.LESS_EQUAL
-                    ctx.LT() != null -> BinaryOperator.LESS_THAN
-                    else -> throw NotImplementedException("Unknown binary operator in expression: ${ctx.text}")
-                },
-                right = parseExpression(ctx.expression(1)!!),
-                position = ctx.position
-            )
+            is ScratcherLangParser.RelExprContext -> parseRelExpr(ctx)
             is ScratcherLangParser.EqExprContext -> parseEqExpr(ctx)
             is ScratcherLangParser.ExactEqualsExprContext -> parseExactEqualsExpr(ctx)
             is ScratcherLangParser.AndExprContext -> BinaryExpression(
@@ -180,6 +169,59 @@ class ExpressionParser(
             is ScratcherLangParser.NewArrayExprContext -> parseArrayExpr(ctx, expectedType)
             else -> throw NotImplementedException("No parser for expr ${ctx.text} yet!")
         }
+    }
+
+    private fun parseRelExpr(ctx: ScratcherLangParser.RelExprContext): Expression {
+        val lhs = parseExpression(ctx.expression(0)!!)
+        val rhs = parseExpression(ctx.expression(1)!!)
+
+        if(lhs is BinaryExpression && lhs.operator in arrayOf(BinaryOperator.LESS_EQUAL, BinaryOperator.LESS_THAN) &&
+            (ctx.LT() == null) != (ctx.LE() == null)) {
+            val midType = lhs.right.type
+
+            val tempVar = LocalVariable("compiler@inBetweenTemp$${getUniqueName()}", midType)
+            val stmt = VariableStatement(lhs.right, tempVar, null)
+
+            return StatementExpression(
+                statements = listOf(stmt),
+                expression = BinaryExpression(
+                    operator = BinaryOperator.AND,
+                    left = BinaryExpression(
+                        left = lhs.left,
+                        right = LocalVariableExpression(tempVar, null),
+                        operator = lhs.operator,
+                        position = null
+                    ),
+                    right = BinaryExpression(
+                        left = LocalVariableExpression(tempVar, null),
+                        right = rhs,
+                        operator = when {
+                            ctx.LE() != null -> BinaryOperator.LESS_EQUAL
+                            ctx.LT() != null -> BinaryOperator.LESS_THAN
+                            else -> throw NotImplementedException("Unknown binary operator in expression: ${ctx.text}")
+                        },
+                        position = null
+                    ),
+                    position = null
+                ),
+                position = null
+            )
+        }
+
+        val expr = BinaryExpression(
+            left = lhs,
+            operator = when {
+                ctx.GE() != null -> BinaryOperator.GREATER_EQUAL
+                ctx.GT() != null -> BinaryOperator.GREATER_THAN
+                ctx.LE() != null -> BinaryOperator.LESS_EQUAL
+                ctx.LT() != null -> BinaryOperator.LESS_THAN
+                else -> throw NotImplementedException("Unknown binary operator in expression: ${ctx.text}")
+            },
+            right = rhs,
+            position = ctx.position
+        )
+
+        return expr
     }
 
     private fun parseExactEqualsExpr(ctx: ScratcherLangParser.ExactEqualsExprContext): Expression {
